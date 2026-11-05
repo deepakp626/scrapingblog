@@ -27,6 +27,7 @@ interface CreateBlogData {
   thumbnail_image: File | null;
   meta_title: string;
   meta_description: string;
+  image_alt: string;
   meta_keywords: string[];
 }
 
@@ -40,6 +41,7 @@ const WritePost: React.FC = () => {
     thumbnail_image: null,
     meta_title: "",
     meta_description: "",
+    image_alt: "",
     meta_keywords: []
   });
 
@@ -94,17 +96,26 @@ const WritePost: React.FC = () => {
     }));
   };
 
-  // Keyword tag-input handlers
+  const normalizeKeywords = (keywords: string[]) =>
+    [...new Set(keywords
+      .flatMap(keyword => keyword.split(","))
+      .map(keyword => keyword.trim().toLowerCase())
+      .filter(Boolean))];
+
+  const addKeywords = (keywords: string[]) => {
+    const newKeywords = normalizeKeywords(keywords);
+    if (newKeywords.length > 0) {
+      setFormData(prev => ({
+        ...prev,
+        meta_keywords: normalizeKeywords([...prev.meta_keywords, ...newKeywords])
+      }));
+    }
+  };
+
   const handleKeywordKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "," || e.key === "Enter") {
       e.preventDefault();
-      const tag = keywordInput.trim().toLowerCase();
-      if (tag && !formData.meta_keywords.includes(tag)) {
-        setFormData(prev => ({
-          ...prev,
-          meta_keywords: [...prev.meta_keywords, tag]
-        }));
-      }
+      addKeywords([keywordInput]);
       setKeywordInput("");
     }
   };
@@ -130,6 +141,29 @@ const WritePost: React.FC = () => {
       setStatus({ type: "error", message: "Blog description is required!" });
       return;
     }
+    if (!formData.image_alt.trim() || formData.image_alt.trim().length > 500) {
+      setStatus({
+        type: "error",
+        message: "Image alt text is required and must be 500 characters or fewer."
+      });
+      return;
+    }
+    if (!formData.meta_title.trim() || formData.meta_title.trim().length > 255) {
+      setShowSEO(true);
+      setStatus({
+        type: "error",
+        message: "Meta title is required and must be 255 characters or fewer."
+      });
+      return;
+    }
+    if (!formData.meta_description.trim() || formData.meta_description.trim().length > 500) {
+      setShowSEO(true);
+      setStatus({
+        type: "error",
+        message: "Meta description is required and must be 500 characters or fewer."
+      });
+      return;
+    }
     if (!formData.thumbnail_image) {
       setStatus({ type: "error", message: "Thumbnail image is required!" });
       return;
@@ -143,9 +177,14 @@ const WritePost: React.FC = () => {
     setStatus(null);
 
     try {
+      const metaKeywords = normalizeKeywords([...formData.meta_keywords, keywordInput]);
       const response = await createBlog({
         ...formData,
-        content: formData.content || formData.html_content
+        content: formData.content || formData.html_content,
+        meta_title: formData.meta_title.trim(),
+        meta_description: formData.meta_description.trim(),
+        image_alt: formData.image_alt.trim(),
+        meta_keywords: metaKeywords
       });
       console.log("Blog creation response:", response);
 
@@ -181,8 +220,10 @@ const WritePost: React.FC = () => {
         thumbnail_image: null,
         meta_title: "",
         meta_description: "",
+        image_alt: "",
         meta_keywords: []
       });
+      setKeywordInput("");
     } catch (err: any) {
       console.error("Error creating blog:", err);
       let errorMsg = "An error occurred while publishing the blog.";
@@ -397,17 +438,22 @@ const WritePost: React.FC = () => {
                   onChange={handleThumbnailChange}
                 />
 
-                {/* Short Description */}
+                {/* Image Alt Text */}
                 <div className="space-y-2">
-                  <label className="font-semibold text-slate-550 text-xs uppercase tracking-wider">Short Description</label>
+                  <label htmlFor="image_alt" className="font-semibold text-slate-550 text-xs uppercase tracking-wider">
+                    Image Alt Text
+                  </label>
                   <textarea
-                    name="description"
+                    id="image_alt"
+                    name="image_alt"
                     rows={3}
-                    value={formData.description}
+                    maxLength={500}
+                    value={formData.image_alt}
                     onChange={handleChange}
-                    placeholder="Provide a quick summary of the post..."
+                    placeholder="Describe the thumbnail image for accessibility..."
                     className="bg-white px-3 py-2 border border-slate-200 focus:border-orange-500 rounded-lg outline-none focus:ring-2 focus:ring-orange-500/20 w-full text-black text-sm transition-colors resize-none placeholder-slate-450"
                   />
+                  <p className="text-right text-xs text-slate-500">{formData.image_alt.length}/500</p>
                 </div>
 
                 {/* Collapsible SEO Metadata */}
@@ -427,39 +473,59 @@ const WritePost: React.FC = () => {
                   {showSEO && (
                     <div className="space-y-4 bg-slate-50/30 p-4 border-slate-200 border-t">
                       <div className="space-y-2">
-                        <label className="font-bold text-[10px] text-slate-500 uppercase tracking-wider">Meta Title</label>
+                        <label htmlFor="meta_title" className="font-bold text-[10px] text-slate-500 uppercase tracking-wider">Meta Title</label>
                         <Input
+                          id="meta_title"
                           type="text"
                           name="meta_title"
                           value={formData.meta_title}
+                          maxLength={255}
                           onChange={handleChange}
                           placeholder="SEO title tag"
                           className="bg-white px-3 border-slate-200 h-9 text-black text-xs placeholder-slate-450"
                         />
+                        <p className="text-right text-xs text-slate-500">{formData.meta_title.length}/255</p>
                       </div>
                       <div className="space-y-2">
-                        <label className="font-bold text-[10px] text-slate-500 uppercase tracking-wider">Meta Description</label>
+                        <label htmlFor="meta_description" className="font-bold text-[10px] text-slate-500 uppercase tracking-wider">Meta Description</label>
                         <textarea
+                          id="meta_description"
                           name="meta_description"
                           rows={2}
+                          maxLength={500}
                           value={formData.meta_description}
                           onChange={handleChange}
                           placeholder="SEO description tag..."
                           className="bg-white px-3 py-2 border border-slate-200 focus:border-orange-500 rounded-lg outline-none w-full text-black text-xs transition-colors resize-none placeholder-slate-450"
                         />
+                        <p className="text-right text-xs text-slate-500">{formData.meta_description.length}/500</p>
                       </div>
 
                       {/* Keyword Tag Input */}
                       <div className="space-y-2">
-                        <label className="font-bold text-[10px] text-slate-550 uppercase tracking-wider">Meta Keywords</label>
+                        <label htmlFor="meta_keywords" className="font-bold text-[10px] text-slate-550 uppercase tracking-wider">Meta Keywords</label>
                         <Input
+                          id="meta_keywords"
                           type="text"
                           value={keywordInput}
-                          onChange={(e) => setKeywordInput(e.target.value)}
+                          onChange={(e) => {
+                            const parts = e.target.value.split(",");
+                            if (parts.length > 1) {
+                              addKeywords(parts.slice(0, -1));
+                              setKeywordInput(parts[parts.length - 1].trimStart());
+                            } else {
+                              setKeywordInput(e.target.value);
+                            }
+                          }}
                           onKeyDown={handleKeywordKeyDown}
-                          placeholder="Type keyword & press Enter"
+                          onBlur={() => {
+                            addKeywords([keywordInput]);
+                            setKeywordInput("");
+                          }}
+                          placeholder="Type a keyword, then press Enter or comma"
                           className="bg-white px-3 border-slate-200 h-9 text-black text-xs placeholder-slate-450"
                         />
+                        <p className="text-[11px] text-slate-500">Each keyword becomes a tag. Press Enter or comma to add it.</p>
                         {/* Display Keyword Tags */}
                         {formData.meta_keywords.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1.5">
@@ -472,6 +538,7 @@ const WritePost: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => removeKeyword(tag)}
+                                  aria-label={`Remove keyword ${tag}`}
                                   className="text-slate-400 hover:text-slate-600 transition-colors"
                                 >
                                   <X className="w-3 h-3" />

@@ -51,6 +51,7 @@ interface BlogFormData {
     thumbnail_image_url: string;
     meta_title: string;
     meta_description: string;
+    image_alt: string;
     meta_keywords: string[];
 }
 
@@ -71,6 +72,7 @@ const UpdatePost: React.FC = () => {
         thumbnail_image_url: "",
         meta_title: "",
         meta_description: "",
+        image_alt: "",
         meta_keywords: [],
     });
 
@@ -141,6 +143,7 @@ const UpdatePost: React.FC = () => {
                 thumbnail_image_url: data.thumbnail_image_url || "",
                 meta_title: data.meta_title || "",
                 meta_description: data.meta_description || "",
+                image_alt: data.image_alt || "",
                 meta_keywords: normalizeKeywords(data.meta_keywords),
             });
 
@@ -277,6 +280,7 @@ const UpdatePost: React.FC = () => {
                 html_content: formData.html_content,
                 thumbnail_image: currentThumbnail,
                 thumbnail_image_name: formData.thumbnail_image_name || currentThumbnail.name,
+                image_alt: formData.image_alt.trim(),
                 meta_title: formData.meta_title.trim(),
                 meta_description: formData.meta_description.trim(),
                 meta_keywords: formData.meta_keywords,
@@ -607,6 +611,24 @@ const UpdatePost: React.FC = () => {
                                         Current: {formData.thumbnail_image_name}
                                     </p>
                                 ) : null}
+                            </div>
+
+                            {/* Image Alt Text */}
+                            <div className="space-y-2">
+                                <label htmlFor="image_alt" className="font-semibold text-slate-500 text-xs uppercase tracking-wider">
+                                    Image Alt Text
+                                </label>
+                                <textarea
+                                    id="image_alt"
+                                    name="image_alt"
+                                    rows={3}
+                                    maxLength={500}
+                                    value={formData.image_alt}
+                                    onChange={handleChange}
+                                    placeholder="Describe the thumbnail image for accessibility..."
+                                    className="bg-white px-3 py-2 border border-slate-200 focus:border-orange-500 rounded-lg outline-none focus:ring-2 focus:ring-orange-500/20 w-full text-black text-sm transition-colors resize-none placeholder-slate-400"
+                                />
+                                <p className="text-right text-xs text-slate-500">{formData.image_alt.length}/500</p>
                             </div>
 
                             {/* SEO Metadata Collapsible */}

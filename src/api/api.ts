@@ -22,6 +22,7 @@ interface CreateBlogData {
     thumbnail_image: File | null;
     meta_title: string;
     meta_description: string;
+    image_alt: string;
     meta_keywords: string[];
     
 }
@@ -45,6 +46,7 @@ export const createBlog = (data:CreateBlogData) => {
     
     formData.append("meta_title", data.meta_title || "");
     formData.append("meta_description", data.meta_description || "");
+    formData.append("image_alt", data.image_alt || "");
     formData.append("meta_keywords", (data.meta_keywords || []).join(","));
     
     const result =  apiClient.post(BlogAPIURL.createBlog, formData, {
@@ -80,6 +82,7 @@ export interface updateBlogData {
     html_content: string;
     thumbnail_image: File | Blob | null;
     thumbnail_image_name?: string | null;
+    image_alt?: string;
     meta_title?: string;
     meta_description?: string;
     meta_keywords?: string[];
@@ -103,6 +106,7 @@ export const updateBlogPost = async (data: updateBlogData) => {
         formData.append("thumbnail_image_name", data.thumbnail_image_name);
     }
     
+    formData.append("image_alt", data.image_alt || "");
     formData.append("meta_title", data.meta_title || "");
     formData.append("meta_description", data.meta_description || "");
     formData.append("meta_keywords", (data.meta_keywords || []).join(","));
@@ -125,6 +129,7 @@ export interface SingleBlogData {
     date: string;
     thumbnail_image_url: string;
     thumbnail_image_name: string | null;
+    image_alt?: string;
     meta_title?: string;
     meta_description?: string;
     meta_keywords?: string[];
