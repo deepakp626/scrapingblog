@@ -27,3 +27,4 @@ dist-ssr
 # env data
 .env
 .vercel
+.env*
