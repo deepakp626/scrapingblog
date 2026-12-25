@@ -32,6 +32,18 @@ export interface SingleBlogData {
     meta_keywords?: string[];
 }
 
+const normalizeKeywords = (raw: unknown): string[] => {
+  if (Array.isArray(raw)) {
+    return raw.map((keyword) => String(keyword).trim()).filter(Boolean);
+  }
+
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.split(",").map((keyword) => keyword.trim()).filter(Boolean);
+  }
+
+  return [];
+};
+
 const ViewBlog: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -196,6 +208,7 @@ const ViewBlog: React.FC = () => {
 
   const cleanedContent = cleanHtmlContent(blog.html_content || "");
   const isFullHtml = isFullDocument(cleanedContent);
+  const metaKeywords = normalizeKeywords(blog.meta_keywords);
 
   return (
     <div className="blog-page-css">
@@ -295,9 +308,9 @@ const ViewBlog: React.FC = () => {
           </div>
 
           {/* Meta Keywords */}
-          {blog.meta_keywords && blog.meta_keywords.length > 0 && (
+          {metaKeywords.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "1rem" }}>
-              {blog.meta_keywords.map((kw, idx) => (
+              {metaKeywords.map((kw, idx) => (
                 <span
                   key={idx}
                   style={{
