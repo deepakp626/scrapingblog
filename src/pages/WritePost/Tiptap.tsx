@@ -1,12 +1,14 @@
 // src/Tiptap.tsx
 import { useState, type ReactNode } from "react"
 import { useEditor, EditorContent, Editor, useEditorState } from '@tiptap/react'
+import { TextSelection } from '@tiptap/pm/state'
 import {  BubbleMenu as TiptapBubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import Link from "@tiptap/extension-link";
+import { TableKit } from "@tiptap/extension-table";
 import { Toggle } from "@/components/ui/toggle"
-import { BoldIcon, CodeIcon, HighlighterIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, Quote, RedoIcon, StrikethroughIcon, UnderlineIcon, UndoIcon, UnlinkIcon } from "lucide-react"
+import { BoldIcon, CodeIcon, HighlighterIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Quote, RedoIcon, StrikethroughIcon, Table2, Trash2, UnderlineIcon, UndoIcon, UnlinkIcon } from "lucide-react"
 import {
   Popover,
   PopoverContent,
@@ -25,11 +27,33 @@ import {
 
 const Tiptap = ({ content, onChange }: { content?: string, onChange?: (value: string) => void }) => {
   const editor = useEditor({
-    extensions: [StarterKit, Highlight.configure({ multicolor: true }), Link.configure({
-      HTMLAttributes: {
-        class: "text-blue-600 underline hover:text-blue-700",
-      },
-    }),], // define your extension array
+    extensions: [
+      StarterKit,
+      Highlight.configure({ multicolor: true }),
+      Link.configure({
+        HTMLAttributes: {
+          class: "text-blue-600 underline hover:text-blue-700",
+        },
+      }),
+      TableKit.configure({
+        table: {
+          resizable: false,
+          HTMLAttributes: {
+            class: "w-full border-collapse",
+          },
+        },
+        tableCell: {
+          HTMLAttributes: {
+            class: "border border-slate-300 p-2",
+          },
+        },
+        tableHeader: {
+          HTMLAttributes: {
+            class: "border border-slate-300 bg-slate-100 p-2 font-semibold",
+          },
+        },
+      }),
+    ], // define your extension array
     
     // es editor prop Ka throw OR tailwind class ka throw jo bhe toolbar ko jo style dhane hothe hai vo add kar saktha hu 
     editorProps: {
@@ -52,7 +76,7 @@ const Tiptap = ({ content, onChange }: { content?: string, onChange?: (value: st
           <>
               {/* Toolbar */}
     <div
-        className="top-0 z-50 sticky flex flex-wrap gap-2 bg-white p-2 border-b"
+        className="top-16 sm:top-20 z-40 sticky flex flex-wrap gap-2 bg-white p-2 border-b shadow-sm"
     >
         <ToolBar editor={editor} />
     </div>
@@ -63,7 +87,7 @@ const Tiptap = ({ content, onChange }: { content?: string, onChange?: (value: st
       }
 
       {/* ya editor content important hai esma editot object pass kiya hai */}
-      <EditorContent className="mt-5 h-40 text-black" editor={editor} />
+      <EditorContent className="mt-5 min-h-40 text-black" editor={editor} />
 
 
 
@@ -95,28 +119,65 @@ const ToolBar = ({ editor }: { editor: Editor }) => {
         isLink: context.editor.isActive("link") ?? false,
         canRedo: editor.can().redo(),
         canUndo: editor.can().undo(),
+        isHeading1: context.editor.isActive("heading", { level: 1 }) ?? false,
         isHeading2: context.editor.isActive("heading", { level: 2 }) ?? false,
         isHeading3: context.editor.isActive("heading", { level: 3 }) ?? false,
         isHeading4: context.editor.isActive("heading", { level: 4 }) ?? false,
         isHeading5: context.editor.isActive("heading", { level: 5 }) ?? false,
         isHeading6: context.editor.isActive("heading", { level: 6 }) ?? false,
         isParagraph: context.editor.isActive("paragraph") ?? false,
+        isTableActive: context.editor.isActive("table") ?? false,
       }
     }
   })
 
   const handleHeadingChange = (value: string | null) => {
     if (!value) return;
-    if (value === "paragraph") {
-      editor.chain().focus().setParagraph().run();
-    } else {
-      const level = Number.parseInt(value.replace("heading", "")) as
+
+    const level = value === "paragraph"
+      ? null
+      : Number.parseInt(value.replace("heading", ""), 10) as
         | 1
         | 2
         | 3
         | 4
         | 5
         | 6;
+    const selection = editor.state.selection;
+
+    if (
+      selection instanceof TextSelection
+      && !selection.empty
+      && selection.$from.sameParent(selection.$to)
+    ) {
+      const from = selection.from;
+      const to = selection.to;
+      const fromAtBlockStart = selection.$from.parentOffset === 0;
+      const toAtBlockEnd =
+        selection.$to.parentOffset === selection.$to.parent.content.size;
+      let chain = editor.chain().focus();
+
+      if (!toAtBlockEnd) {
+        chain = chain.setTextSelection(to).splitBlock();
+      }
+
+      if (!fromAtBlockStart) {
+        chain = chain.setTextSelection(from).splitBlock();
+      } else {
+        chain = chain.setTextSelection(from);
+      }
+
+      if (level === null) {
+        chain.setParagraph().run();
+      } else {
+        chain.setHeading({ level }).run();
+      }
+      return;
+    }
+
+    if (level === null) {
+      editor.chain().focus().setParagraph().run();
+    } else {
       editor.chain().focus().setHeading({ level }).run();
     }
   }
@@ -124,12 +185,14 @@ const ToolBar = ({ editor }: { editor: Editor }) => {
   return (
     <>
 
-      <div className="top-0 z-30 sticky flex flex-wrap items-center gap-1.5" >
+      <div className="flex flex-wrap items-center gap-1.5" >
         
         <Select
           onValueChange={handleHeadingChange}
           value={
-            editorState.isHeading2
+            editorState.isHeading1
+            ? "heading1"
+            : editorState.isHeading2
             ? "heading2"
             : editorState.isHeading3
                 ? "heading3"
@@ -289,6 +352,62 @@ const ToolBar = ({ editor }: { editor: Editor }) => {
           <RedoIcon className="w-4 h-4" />
         </Button >
 
+        <TableComponent editor={editor} />
+
+        {editorState.isTableActive && (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => editor.chain().focus().addRowAfter().run()}
+              aria-label="Add row after current row"
+            >
+              <PanelTopOpen className="w-4 h-4" />
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => editor.chain().focus().addColumnAfter().run()}
+              aria-label="Add column after current column"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => editor.chain().focus().deleteRow().run()}
+              aria-label="Delete current row"
+            >
+              <PanelTopClose className="w-4 h-4" />
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => editor.chain().focus().deleteColumn().run()}
+              aria-label="Delete current column"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => editor.chain().focus().deleteTable().run()}
+              aria-label="Delete table"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          </>
+        )}
+
 
 
 
@@ -303,6 +422,91 @@ const ToolBar = ({ editor }: { editor: Editor }) => {
   </div>
       </>
     )
+}
+
+function TableComponent({ editor }: { editor: Editor }) {
+  const [rows, setRows] = useState("3");
+  const [columns, setColumns] = useState("3");
+  const [isTablePopoverOpen, setIsTablePopoverOpen] = useState(false);
+
+  const handleInsertTable = () => {
+    const rowCount = Math.min(20, Math.max(1, Number.parseInt(rows, 10) || 1));
+    const columnCount = Math.min(20, Math.max(1, Number.parseInt(columns, 10) || 1));
+
+    editor
+      .chain()
+      .focus()
+      .insertTable({
+        rows: rowCount,
+        cols: columnCount,
+        withHeaderRow: true,
+      })
+      .run();
+
+    setRows(String(rowCount));
+    setColumns(String(columnCount));
+    setIsTablePopoverOpen(false);
+  };
+
+  return (
+    <Popover open={isTablePopoverOpen} onOpenChange={setIsTablePopoverOpen}>
+      <PopoverTrigger>
+        <Toggle size="sm" variant="outline" aria-label="Insert table">
+          <Table2 className="w-4 h-4" />
+        </Toggle>
+      </PopoverTrigger>
+      <PopoverContent className="p-4 w-80">
+        <div className="flex flex-col gap-4">
+          <h3 className="font-medium">Insert Table</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="table-row-count" className="text-xs font-medium">
+                Rows
+              </label>
+              <Input
+                id="table-row-count"
+                type="number"
+                min={1}
+                max={20}
+                value={rows}
+                onChange={(event) => setRows(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="table-column-count" className="text-xs font-medium">
+                Columns
+              </label>
+              <Input
+                id="table-column-count"
+                type="number"
+                min={1}
+                max={20}
+                value={columns}
+                onChange={(event) => setColumns(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    handleInsertTable();
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <div className="flex justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsTablePopoverOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleInsertTable}>
+              Insert
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function LinkComponent({ editor, children, }: { editor: Editor; children: ReactNode; }) {

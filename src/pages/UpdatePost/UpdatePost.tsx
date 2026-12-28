@@ -324,7 +324,7 @@ const UpdatePost: React.FC = () => {
     const isFullHtml = /<!DOCTYPE\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(formData.html_content);
 
     return (
-        <div className="relative bg-slate-50/50 px-4 sm:px-6 lg:px-8 py-8 w-full min-h-[calc(100vh-64px)] overflow-x-hidden text-black">
+        <div className="relative bg-slate-50/50 px-4 sm:px-6 lg:px-8 py-8 w-full min-h-[calc(100vh-64px)] overflow-x-clip text-black">
             {/* Top Navigation & Header */}
             <div className="flex sm:flex-row flex-col justify-between sm:items-center gap-4 mx-auto mb-6 max-w-7xl">
                 <div className="flex items-center gap-3">
@@ -551,7 +551,7 @@ const UpdatePost: React.FC = () => {
                             )}
 
                             {editorTab === "visual" ? (
-                                <div className="bg-white px-4 py-3 border border-slate-200 focus-within:border-orange-500/50 rounded-xl min-h-[350px] overflow-hidden text-black transition-colors">
+                                <div className="bg-white px-4 py-3 border border-slate-200 focus-within:border-orange-500/50 rounded-xl min-h-[350px] overflow-visible text-black transition-colors">
                                     <Tiptap
                                         key={editorKey}
                                         content={formData.html_content}

@@ -270,7 +270,7 @@ const WritePost: React.FC = () => {
   };
 
   return (
-    <div className="relative bg-white px-4 sm:px-6 lg:px-8 py-10 w-full min-h-[calc(100vh-64px)] overflow-x-hidden text-black">
+    <div className="relative bg-white px-4 sm:px-6 lg:px-8 py-10 w-full min-h-[calc(100vh-64px)] overflow-x-clip text-black">
       <form onSubmit={handleSubmit} className="items-start gap-8 grid grid-cols-1 lg:grid-cols-12 mx-auto max-w-7xl">
 
         {/* Left Side: Editor & Core Inputs */}
@@ -388,7 +388,7 @@ const WritePost: React.FC = () => {
           {/* Tiptap Rich Text Editor */}
           <div className="space-y-2">
             <label className="font-semibold text-xs uppercase tracking-wider">Content</label>
-            <div className="bg-white px-4 py-3 border border-slate-200 focus-within:border-orange-500/50 rounded-xl min-h-[300px] overflow-hidden text-black transition-colors">
+            <div className="bg-white px-4 py-3 border border-slate-200 focus-within:border-orange-500/50 rounded-xl min-h-[300px] overflow-visible text-black transition-colors">
               <Tiptap
                 content={formData.content}
                 onChange={(htmlContent) => setFormData(prev => ({
