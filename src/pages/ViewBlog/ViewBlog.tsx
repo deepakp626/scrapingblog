@@ -1,7 +1,12 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { getBlogBySlug } from "../../api/api";
-import parse from "html-react-parser";
+import parse, {
+  Element,
+  attributesToProps,
+  domToReact,
+} from "html-react-parser";
+import type { DOMNode } from "html-react-parser";
 import {
   ArrowLeft,
   Calendar,
@@ -209,6 +214,30 @@ const ViewBlog: React.FC = () => {
   const cleanedContent = cleanHtmlContent(blog.html_content || "");
   const isFullHtml = isFullDocument(cleanedContent);
   const metaKeywords = normalizeKeywords(blog.meta_keywords);
+  const parsedBlogContent = parse(
+    cleanedContent || "<p style='color:#94a3b8;font-style:italic'>No content available.</p>",
+    {
+      replace: (domNode) => {
+        if (domNode instanceof Element && domNode.name === "table") {
+          const tableProps = attributesToProps(domNode.attribs, "table");
+
+          return (
+            <div className="blog-table-wrap">
+              <table {...tableProps}>
+                {domToReact(
+                  domNode.children.filter(
+                    (child): child is DOMNode => child.type !== "cdata"
+                  )
+                )}
+              </table>
+            </div>
+          );
+        }
+
+        return undefined;
+      },
+    }
+  );
 
   return (
     <div className="blog-page-css">
@@ -407,7 +436,7 @@ const ViewBlog: React.FC = () => {
               /* Rich Text — styled with blog-prose from blog.css */
               <div className="blog-content-card">
                 <article className="blog-prose" id="blog-content">
-                  {parse(cleanedContent || "<p style='color:#94a3b8;font-style:italic'>No content available.</p>")}
+                  {parsedBlogContent}
                 </article>
               </div>
             )}

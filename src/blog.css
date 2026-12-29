@@ -278,24 +278,82 @@
   font-size: inherit;
 }
 
+.blog-page-css .blog-prose .blog-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  margin: 1.75rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.875rem;
+  background-color: #ffffff;
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.35);
+  -webkit-overflow-scrolling: touch;
+}
+
 .blog-page-css .blog-prose table {
   width: 100%;
+  min-width: 640px;
+  margin: 0;
   border-collapse: collapse;
-  margin: 1.5rem 0;
   font-size: 0.9375rem;
+  line-height: 1.55;
+  color: #334155;
 }
 
 .blog-page-css .blog-prose th,
 .blog-page-css .blog-prose td {
-  padding: 0.75rem 1rem;
+  padding: 0.8125rem 1rem;
   text-align: left;
+  vertical-align: middle;
   border-bottom: 1px solid #e2e8f0;
 }
 
 .blog-page-css .blog-prose th {
-  font-weight: 600;
-  color: #0f172a;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #f97316 0%, #e11d48 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.blog-page-css .blog-prose th + th,
+.blog-page-css .blog-prose td + td {
+  border-left: 1px solid #f1f5f9;
+}
+
+.blog-page-css .blog-prose tbody tr,
+.blog-page-css .blog-prose table > tr {
+  transition: background-color 0.2s ease;
+}
+
+.blog-page-css .blog-prose tbody tr:nth-child(even),
+.blog-page-css .blog-prose table > tr:nth-child(even) {
   background-color: #f8fafc;
+}
+
+.blog-page-css .blog-prose tbody tr:hover,
+.blog-page-css .blog-prose table > tr:hover {
+  background-color: #fff7ed;
+}
+
+.blog-page-css .blog-prose tbody tr:last-child td,
+.blog-page-css .blog-prose table > tr:last-child td {
+  border-bottom: none;
+}
+
+.blog-page-css .blog-prose caption {
+  padding: 0.875rem 1rem;
+  color: #64748b;
+  font-size: 0.875rem;
+  font-style: italic;
+  text-align: left;
+  caption-side: bottom;
+  background-color: #ffffff;
+}
+
+.blog-page-css .blog-prose table code {
+  background-color: #fff7ed;
+  color: #c2410c;
 }
 
 .blog-page-css .blog-prose hr {
@@ -585,6 +643,21 @@
 
   .blog-page-css .blog-prose h3 {
     font-size: 1.125rem;
+  }
+
+  .blog-page-css .blog-prose .blog-table-wrap {
+    margin: 1.25rem 0;
+    border-radius: 0.75rem;
+  }
+
+  .blog-page-css .blog-prose table {
+    min-width: 560px;
+    font-size: 0.875rem;
+  }
+
+  .blog-page-css .blog-prose th,
+  .blog-page-css .blog-prose td {
+    padding: 0.6875rem 0.75rem;
   }
 
   .blog-page-css .blog-header-card,
