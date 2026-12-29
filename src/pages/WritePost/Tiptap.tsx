@@ -2,13 +2,16 @@
 import { useState, type ReactNode } from "react"
 import { useEditor, EditorContent, Editor, useEditorState } from '@tiptap/react'
 import { TextSelection } from '@tiptap/pm/state'
+import { CellSelection, TableMap } from '@tiptap/pm/tables'
 import {  BubbleMenu as TiptapBubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import Link from "@tiptap/extension-link";
 import { TableKit } from "@tiptap/extension-table";
+import { TableCell } from "@tiptap/extension-table/cell";
+import { TableHeader } from "@tiptap/extension-table/header";
 import { Toggle } from "@/components/ui/toggle"
-import { BoldIcon, CodeIcon, HighlighterIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, Quote, RedoIcon, StrikethroughIcon, Table2, Trash2, UnderlineIcon, UndoIcon, UnlinkIcon } from "lucide-react"
+import { BoldIcon, CodeIcon, HighlighterIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, MinusIcon, PanelLeftClose, PanelLeftOpen, PanelTopClose, PanelTopOpen, PlusIcon, Quote, RedoIcon, StrikethroughIcon, Table2, Trash2, UnderlineIcon, UndoIcon, UnlinkIcon } from "lucide-react"
 import {
   Popover,
   PopoverContent,
@@ -25,6 +28,138 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+const heightAttribute = {
+  default: null,
+  parseHTML: (element: HTMLElement) => {
+    const height = Number.parseInt(element.style.height, 10);
+    return Number.isFinite(height) ? height : null;
+  },
+  renderHTML: (attributes: { height?: number | null }) =>
+    attributes.height ? { style: `height: ${attributes.height}px` } : {},
+};
+
+const ResizableTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      height: heightAttribute,
+    };
+  },
+});
+
+const ResizableTableHeader = TableHeader.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      height: heightAttribute,
+    };
+  },
+});
+
+const getSelectedTableContext = (editor: Editor) => {
+  const { selection } = editor.state;
+  const resolved = selection instanceof CellSelection
+    ? selection.$anchorCell
+    : selection.$from;
+
+  let tableDepth = -1;
+  let cellDepth = -1;
+
+  for (let depth = resolved.depth; depth > 0; depth -= 1) {
+    const node = resolved.node(depth);
+    if (node.type.name === "table") tableDepth = depth;
+    if (node.type.name === "tableCell" || node.type.name === "tableHeader") {
+      cellDepth = depth;
+    }
+  }
+
+  if (tableDepth < 0) return null;
+
+  if (selection instanceof CellSelection) {
+    cellDepth = resolved.depth + 1;
+  }
+
+  if (cellDepth < 0) return null;
+
+  const tableNode = resolved.node(tableDepth);
+  const tablePos = resolved.before(tableDepth);
+  const cellPos = selection instanceof CellSelection
+    ? resolved.pos
+    : resolved.before(cellDepth);
+  const tableMap = TableMap.get(tableNode);
+  const cellOffset = cellPos - tablePos - 1;
+  const cellIndex = tableMap.map.indexOf(cellOffset);
+
+  if (cellIndex < 0) return null;
+
+  return {
+    tableMap,
+    tablePos,
+    cellIndex,
+    width: tableMap.width,
+  };
+};
+
+const resizeSelectedColumn = (editor: Editor, delta: number) => {
+  const context = getSelectedTableContext(editor);
+  if (!context) return;
+
+  const currentWidth =
+    editor.getAttributes("tableCell").colwidth?.[0] ??
+    editor.getAttributes("tableHeader").colwidth?.[0] ??
+    120;
+  const nextWidth = Math.min(600, Math.max(40, Number(currentWidth) + delta));
+  const selectedColumn = context.cellIndex % context.width;
+  const cellPositions = new Set<number>();
+
+  context.tableMap.map.forEach((cellOffset, index) => {
+    if (index % context.width === selectedColumn) {
+      cellPositions.add(context.tablePos + 1 + cellOffset);
+    }
+  });
+
+  let transaction = editor.state.tr;
+  cellPositions.forEach((position) => {
+    const cell = transaction.doc.nodeAt(position);
+    if (!cell) return;
+    transaction = transaction.setNodeMarkup(position, undefined, {
+      ...cell.attrs,
+      colwidth: [nextWidth],
+    });
+  });
+  editor.view.dispatch(transaction);
+};
+
+const resizeSelectedRow = (editor: Editor, delta: number) => {
+  const context = getSelectedTableContext(editor);
+  if (!context) return;
+
+  const currentHeight =
+    editor.getAttributes("tableCell").height ??
+    editor.getAttributes("tableHeader").height ??
+    40;
+  const nextHeight = Math.min(400, Math.max(24, Number(currentHeight) + delta));
+  const selectedRow = Math.floor(context.cellIndex / context.width);
+  const cellPositions = new Set<number>();
+
+  context.tableMap.map.forEach((cellOffset, index) => {
+    if (Math.floor(index / context.width) === selectedRow) {
+      cellPositions.add(context.tablePos + 1 + cellOffset);
+    }
+  });
+
+  let transaction = editor.state.tr;
+  cellPositions.forEach((position) => {
+    const cell = transaction.doc.nodeAt(position);
+    if (!cell) return;
+    transaction = transaction.setNodeMarkup(position, undefined, {
+      ...cell.attrs,
+      height: nextHeight,
+    });
+  });
+  editor.view.dispatch(transaction);
+};
+
 const Tiptap = ({ content, onChange }: { content?: string, onChange?: (value: string) => void }) => {
   const editor = useEditor({
     extensions: [
@@ -37,20 +172,25 @@ const Tiptap = ({ content, onChange }: { content?: string, onChange?: (value: st
       }),
       TableKit.configure({
         table: {
-          resizable: false,
+          resizable: true,
+          handleWidth: 6,
+          cellMinWidth: 40,
+          lastColumnResizable: true,
           HTMLAttributes: {
             class: "w-full border-collapse",
           },
         },
-        tableCell: {
-          HTMLAttributes: {
-            class: "border border-slate-300 p-2",
-          },
+        tableCell: false,
+        tableHeader: false,
+      }),
+      ResizableTableCell.configure({
+        HTMLAttributes: {
+          class: "border border-slate-300 p-2",
         },
-        tableHeader: {
-          HTMLAttributes: {
-            class: "border border-slate-300 bg-slate-100 p-2 font-semibold",
-          },
+      }),
+      ResizableTableHeader.configure({
+        HTMLAttributes: {
+          class: "border border-slate-300 bg-slate-100 p-2 font-semibold",
         },
       }),
     ], // define your extension array
@@ -127,6 +267,14 @@ const ToolBar = ({ editor }: { editor: Editor }) => {
         isHeading6: context.editor.isActive("heading", { level: 6 }) ?? false,
         isParagraph: context.editor.isActive("paragraph") ?? false,
         isTableActive: context.editor.isActive("table") ?? false,
+        currentColumnWidth:
+          context.editor.getAttributes("tableCell").colwidth?.[0] ??
+          context.editor.getAttributes("tableHeader").colwidth?.[0] ??
+          120,
+        currentRowHeight:
+          context.editor.getAttributes("tableCell").height ??
+          context.editor.getAttributes("tableHeader").height ??
+          40,
       }
     }
   })
@@ -356,6 +504,52 @@ const ToolBar = ({ editor }: { editor: Editor }) => {
 
         {editorState.isTableActive && (
           <>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => resizeSelectedColumn(editor, -10)}
+              aria-label="Decrease selected column width"
+              title="Decrease column width"
+            >
+              <MinusIcon className="w-3.5 h-3.5" />
+            </Button>
+            <span className="inline-flex items-center px-1 text-xs text-slate-500" title="Selected column width">
+              W {Number(editorState.currentColumnWidth)}px
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => resizeSelectedColumn(editor, 10)}
+              aria-label="Increase selected column width"
+              title="Increase column width"
+            >
+              <PlusIcon className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => resizeSelectedRow(editor, -4)}
+              aria-label="Decrease selected row height"
+              title="Decrease row height"
+            >
+              <MinusIcon className="w-3.5 h-3.5" />
+            </Button>
+            <span className="inline-flex items-center px-1 text-xs text-slate-500" title="Selected row height">
+              H {Number(editorState.currentRowHeight)}px
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => resizeSelectedRow(editor, 4)}
+              aria-label="Increase selected row height"
+              title="Increase row height"
+            >
+              <PlusIcon className="w-3.5 h-3.5" />
+            </Button>
             <Button
               type="button"
               size="sm"
